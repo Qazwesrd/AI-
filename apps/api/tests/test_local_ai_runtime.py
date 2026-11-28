@@ -268,7 +268,7 @@ class LocalAIRuntimeTests(unittest.TestCase):
         from app.routers.local_ai_runtime import _ollama_stream
         class Response:
             def __init__(self):
-                self.lines = [b'{"response":"partial","done":false}\\n']
+                self.lines = [b'{"response":"partial","done":false}\n']
             def __enter__(self): return self
             def __exit__(self, *args): return False
             def readline(self, limit):
