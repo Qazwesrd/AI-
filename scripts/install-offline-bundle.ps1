@@ -165,12 +165,14 @@ try {
         if ($hadManifest) { Copy-Item -LiteralPath $manifestDestination -Destination $manifestBackup -Force }
         Copy-Item -LiteralPath $manifestPath -Destination $manifestDestination -Force
         $manifestWasUpdated = $true
+        # Publish the data directory before launching the installer so an app
+        # auto-started by NSIS inherits the correct offline engine location.
+        [Environment]::SetEnvironmentVariable("AICOMICS_DATA_DIR", $DataDirectory, "User")
+        $env:AICOMICS_DATA_DIR = $DataDirectory
         Write-Host "[6/6] 启动桌面程序安装器。请确认程序安装目录：$InstallDirectory"
         $installerArgument = '/D="' + $InstallDirectory + '"'
         $installer = Start-Process -FilePath $InstallerPath -ArgumentList $installerArgument -Wait -PassThru
         if ($installer.ExitCode -ne 0) { throw "桌面程序安装失败，退出代码：$($installer.ExitCode)" }
-        [Environment]::SetEnvironmentVariable("AICOMICS_DATA_DIR", $DataDirectory, "User")
-        $env:AICOMICS_DATA_DIR = $DataDirectory
         $deploymentSucceeded = $true
     } catch {
         Write-Host "安装失败，正在回滚本次替换的托管引擎……" -ForegroundColor Yellow
