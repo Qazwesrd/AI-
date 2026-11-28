@@ -204,6 +204,7 @@ async function startManagedAiEngines() {
   // separately installed Ollama on 11434 is left untouched.
   if (fs.existsSync(ollamaExe)) {
     if (await checkPort(ollamaPort)) {
+      console.log(`[Ollama] Starting bundled local model runtime on 127.0.0.1:${ollamaPort}; model store: ${ollamaModels}`);
       ollamaProcess = spawn(ollamaExe, ["serve"], {
         cwd: path.dirname(ollamaExe),
         windowsHide: true,
@@ -229,6 +230,7 @@ async function startManagedAiEngines() {
   const comfy = comfyLayouts.find(item => fs.existsSync(item.python) && fs.existsSync(item.main));
   if (comfy) {
     if (await checkPort(comfyPort)) {
+      console.log(`[ComfyUI] Starting bundled CPU-compatible runtime on 127.0.0.1:${comfyPort}`);
       comfyUiProcess = spawn(comfy.python, [comfy.main, "--listen", "127.0.0.1", "--port", String(comfyPort), "--cpu"], {
         cwd: comfy.main.includes(path.join("ComfyUI", "main.py")) && comfy.main.includes(path.join("ComfyUI", "ComfyUI"))
           ? path.join(enginesDir, "ComfyUI")
