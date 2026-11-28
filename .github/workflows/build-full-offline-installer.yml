@@ -5,6 +5,10 @@ name: Build complete offline Windows installer
     branches: [master]
     paths:
       - '.github/workflows/build-full-offline-installer.yml'
+  workflow_run:
+    workflows: ["Windows desktop installer"]
+    types: [completed]
+    branches: [master]
   workflow_dispatch:
     inputs:
       windows_setup_run_id:
@@ -25,6 +29,7 @@ permissions:
 jobs:
   assemble:
     name: Assemble and verify complete offline package
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
@@ -37,7 +42,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: AI-Comic-Studio-Windows-Setup
-          run-id: ${{ inputs.windows_setup_run_id || '46161771543' }}
+          run-id: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.windows_setup_run_id || '46161771543' }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/setup-artifact
 
@@ -53,7 +58,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          SETUP_RUN_ID: ${{ inputs.windows_setup_run_id || '46161771543' }}
+          SETUP_RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.windows_setup_run_id || '46161771543' }}
           RESOURCE_RUN_ID: ${{ inputs.ai_resource_run_id || '45748921430' }}
         run: |
           $ErrorActionPreference = "Stop"
