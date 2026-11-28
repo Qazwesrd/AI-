@@ -37,7 +37,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: AI-Comic-Studio-Windows-Setup
-          run-id: ${{ inputs.windows_setup_run_id }}
+          run-id: ${{ inputs.windows_setup_run_id || '46161771543' }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/setup-artifact
 
@@ -45,7 +45,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: AI-Comic-Studio-AI-Offline-Resources-2026.11
-          run-id: ${{ inputs.ai_resource_run_id }}
+          run-id: ${{ inputs.ai_resource_run_id || '45748921430' }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/resource-artifact
 
@@ -53,8 +53,8 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          SETUP_RUN_ID: ${{ inputs.windows_setup_run_id }}
-          RESOURCE_RUN_ID: ${{ inputs.ai_resource_run_id }}
+          SETUP_RUN_ID: ${{ inputs.windows_setup_run_id || '46161771543' }}
+          RESOURCE_RUN_ID: ${{ inputs.ai_resource_run_id || '45748921430' }}
         run: |
           $ErrorActionPreference = "Stop"
           foreach ($item in @(@{ id = $env:SETUP_RUN_ID; name = "Windows desktop installer" }, @{ id = $env:RESOURCE_RUN_ID; name = "Build full offline AI resource bundle" })) {
