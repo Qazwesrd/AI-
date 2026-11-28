@@ -12,6 +12,8 @@ const WEB_PORT = 3000;
 let mainWindow = null;
 let apiProcess = null;
 let webProcess = null;
+let ollamaProcess = null;
+let comfyUiProcess = null;
 let quitting = false;
 let startupFailed = false;
 let aiBrowserSession = null;
@@ -182,8 +184,63 @@ function stopChild(child) {
 function stopServices() {
   stopChild(webProcess);
   stopChild(apiProcess);
+  stopChild(comfyUiProcess);
+  stopChild(ollamaProcess);
   webProcess = null;
   apiProcess = null;
+  comfyUiProcess = null;
+  ollamaProcess = null;
+}
+
+async function startManagedAiEngines() {
+  const dataDir = path.resolve(process.env.AICOMICS_DATA_DIR || app.getPath("userData"));
+  const enginesDir = path.join(dataDir, "engines");
+  const ollamaExe = path.join(enginesDir, "Ollama", "runtime", "ollama.exe");
+  const ollamaModels = path.join(enginesDir, "Ollama", "models");
+  const ollamaPort = 11435;
+  const comfyPort = 8188;
+
+  // The bundled runtime uses a dedicated port and model directory. A user's
+  // separately installed Ollama on 11434 is left untouched.
+  if (fs.existsSync(ollamaExe)) {
+    if (await checkPort(ollamaPort)) {
+      ollamaProcess = spawn(ollamaExe, ["serve"], {
+        cwd: path.dirname(ollamaExe),
+        windowsHide: true,
+        env: {
+          ...process.env,
+          OLLAMA_HOST: "127.0.0.1:" + ollamaPort,
+          OLLAMA_MODELS: ollamaModels,
+          OLLAMA_KEEP_ALIVE: "5m"
+        }
+      });
+      logChild("Ollama", ollamaProcess);
+    } else {
+      console.warn("[Ollama] Bundled port 11435 is already occupied; leaving the existing process untouched.");
+    }
+  } else {
+    console.warn("[Ollama] Bundled runtime not found; local AI remains unavailable until the offline engine is installed.");
+  }
+
+  const comfyLayouts = [
+    { python: path.join(enginesDir, "ComfyUI", "python_embeded", "python.exe"), main: path.join(enginesDir, "ComfyUI", "ComfyUI", "main.py") },
+    { python: path.join(enginesDir, "ComfyUI", "venv", "Scripts", "python.exe"), main: path.join(enginesDir, "ComfyUI", "main.py") }
+  ];
+  const comfy = comfyLayouts.find(item => fs.existsSync(item.python) && fs.existsSync(item.main));
+  if (comfy) {
+    if (await checkPort(comfyPort)) {
+      comfyUiProcess = spawn(comfy.python, [comfy.main, "--listen", "127.0.0.1", "--port", String(comfyPort), "--cpu"], {
+        cwd: path.dirname(comfy.main),
+        windowsHide: true,
+        env: { ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" }
+      });
+      logChild("ComfyUI", comfyUiProcess);
+    } else {
+      console.warn("[ComfyUI] Port 8188 is already occupied; leaving the existing process untouched.");
+    }
+  } else {
+    console.warn("[ComfyUI] Bundled runtime layout not found; local video generation remains unavailable.");
+  }
 }
 
 
@@ -263,6 +320,8 @@ function startProductionServices({ startApi = true, startWeb = true } = {}) {
       env: {
         ...process.env,
         APP_DATA_DIR: dataDir,
+        AICOMICS_OLLAMA_PORT: "11435",
+        AICOMICS_COMFYUI_PORT: "8188",
         PYTHONUNBUFFERED: "1",
         PYTHONIOENCODING: "utf-8",
         PYTHONUTF8: "1",
@@ -332,6 +391,7 @@ async function createWindow() {
       );
     }
 
+    await startManagedAiEngines();
     startProductionServices({
       startApi: apiPortFree,
       startWeb: webPortFree
