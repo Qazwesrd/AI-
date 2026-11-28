@@ -26,6 +26,12 @@ permissions:
   actions: read
   contents: read
 
+# Only one 15+ GiB assembly should run at a time. A newer successful setup
+# build supersedes an older assembly instead of duplicating disk/network work.
+concurrency:
+  group: full-offline-installer-${{ github.repository }}
+  cancel-in-progress: true
+
 jobs:
   assemble:
     name: Assemble and verify complete offline package
