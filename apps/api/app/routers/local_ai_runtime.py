@@ -128,7 +128,7 @@ def _ollama_stream(payload: dict, timeout: float = 1800.0):
             while True:
                 raw_line = response.readline(1024 * 1024)
                 if not raw_line:
-                    break
+                    raise HTTPException(502, "本地 Ollama 流式响应提前结束，未收到完成标记；已生成内容会尽可能保留。")
                 try:
                     event = json.loads(raw_line.decode("utf-8"))
                 except (UnicodeDecodeError, json.JSONDecodeError) as exc:
