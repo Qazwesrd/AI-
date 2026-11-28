@@ -175,8 +175,12 @@ export default function LocalCreatorPage() {
         else if (event.type === "stage_started") { setPackageProgress(current => ({ ...current, current: event.title || "正在生成" })); setPackageStages(current => [...current.filter(item => item.stage !== event.stage), { stage: event.stage || "current", title: event.title || "正在生成", content: "" }]); }
         else if (event.type === "token" && event.stage && event.text) setPackageStages(current => current.map(item => item.stage === event.stage ? { ...item, content: (item.content + event.text!).slice(-16000) } : item));
         else if (event.type === "stage_completed") {
-          setPackageStages(current => [...current.filter(item => item.stage !== event.item.stage), event.item]);
-          setPackageProgress({ completed: event.completed, total: event.total, current: event.item.title });
+          if (!event.item || typeof event.item.stage !== "string" || typeof event.item.title !== "string" || typeof event.item.content !== "string") {
+            throw new Error("本地模型返回的阶段完成事件缺少有效结果。");
+          }
+          const completedItem = event.item;
+          setPackageStages(current => [...current.filter(item => item.stage !== completedItem.stage), completedItem]);
+          setPackageProgress({ completed: typeof event.completed === "number" ? event.completed : 0, total: typeof event.total === "number" ? event.total : 5, current: completedItem.title });
         } else if (event.type === "error") {
           if (Array.isArray(event.stages)) setPackageStages(current => [...event.stages!, ...current.filter(item => !event.stages!.some(done => done.stage === item.stage))]);
           if (event.partial?.content) setPackageStages(current => [...current.filter(item => item.stage !== event.partial!.stage), event.partial!]);
