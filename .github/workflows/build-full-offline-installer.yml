@@ -6,6 +6,17 @@ name: Build complete offline Windows installer
     paths:
       - '.github/workflows/build-full-offline-installer.yml'
   workflow_dispatch:
+    inputs:
+      windows_setup_run_id:
+        description: "Successful Windows installer workflow run ID"
+        required: true
+        type: string
+        default: "46161771543"
+      ai_resource_run_id:
+        description: "Successful AI offline resource workflow run ID"
+        required: true
+        type: string
+        default: "45748921430"
 
 permissions:
   actions: read
@@ -20,13 +31,13 @@ jobs:
       - name: Checkout installer scripts
         uses: actions/checkout@v4
         with:
-          ref: offline-bundle-installer-repair
+          ref: master
 
       - name: Download Windows setup artifact
         uses: actions/download-artifact@v4
         with:
           name: AI-Comic-Studio-Windows-Setup
-          run-id: "45768803050"
+          run-id: ${{ inputs.windows_setup_run_id }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/setup-artifact
 
@@ -34,9 +45,22 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: AI-Comic-Studio-AI-Offline-Resources-2026.11
-          run-id: "45748921430"
+          run-id: ${{ inputs.ai_resource_run_id }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/resource-artifact
+
+      - name: Validate source run IDs
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SETUP_RUN_ID: ${{ inputs.windows_setup_run_id }}
+          RESOURCE_RUN_ID: ${{ inputs.ai_resource_run_id }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          foreach ($item in @(@{ id = $env:SETUP_RUN_ID; name = "Windows desktop installer" }, @{ id = $env:RESOURCE_RUN_ID; name = "Build full offline AI resource bundle" })) {
+            $run = Invoke-RestMethod -Headers @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28" } -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/actions/runs/$($item.id)"
+            if ($run.status -ne "completed" -or $run.conclusion -ne "success") { throw "Source run $($item.id) is not successful: $($run.status)/$($run.conclusion)" }
+          }
 
       - name: Assemble single offline ZIP and verify source hashes
         shell: pwsh
