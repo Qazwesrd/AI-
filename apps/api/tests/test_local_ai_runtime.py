@@ -264,6 +264,21 @@ class LocalAIRuntimeTests(unittest.TestCase):
         self.assertTrue(body["stream"])
         self.assertEqual(request.full_url, "http://127.0.0.1:11434/api/generate")
 
+    def test_ollama_stream_rejects_eof_without_done_marker(self):
+        from app.routers.local_ai_runtime import _ollama_stream
+        class Response:
+            def __init__(self):
+                self.lines = [b'{"response":"partial","done":false}\\n']
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def readline(self, limit):
+                return self.lines.pop(0) if self.lines else b""
+        with patch("app.routers.local_ai_runtime.OPENER.open", return_value=Response()):
+            with self.assertRaises(HTTPException) as caught:
+                list(_ollama_stream({"model":"qwen2.5:3b","prompt":"hi"}))
+        self.assertEqual(caught.exception.status_code, 502)
+        self.assertIn("提前结束", caught.exception.detail)
+
     def test_ollama_stream_maps_midstream_timeout_to_504(self):
         from app.routers.local_ai_runtime import _ollama_stream
         class Response:
