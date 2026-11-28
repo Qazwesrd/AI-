@@ -4,6 +4,7 @@ This module only queries the already-running ComfyUI loopback API. It never
 installs models, starts processes, submits workflows, or uses cloud fallback.
 """
 import json
+import os
 import re
 from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, Request, build_opener
@@ -11,7 +12,17 @@ from urllib.request import ProxyHandler, Request, build_opener
 from fastapi import APIRouter
 
 router = APIRouter(prefix="/api/local-ai/video-runtime", tags=["本地视频运行时"])
-COMFYUI_BASE_URL = "http://127.0.0.1:8188"
+def _comfyui_base_url() -> str:
+    try:
+        port = int(os.environ.get("AICOMICS_COMFYUI_PORT", "8188"))
+    except (TypeError, ValueError):
+        port = 8188
+    if not 1 <= port <= 65535:
+        port = 8188
+    return f"http://127.0.0.1:{port}"
+
+
+COMFYUI_BASE_URL = _comfyui_base_url()
 _OPENER = build_opener(ProxyHandler({}))
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 MAX_WORKFLOW_NODES = 300
