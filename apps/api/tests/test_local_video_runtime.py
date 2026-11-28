@@ -5,6 +5,16 @@ from app.routers.local_video_runtime import assess_wan_vace_nodes
 
 
 class LocalVideoRuntimeTests(unittest.TestCase):
+    def test_desktop_managed_comfyui_port_is_loopback_and_validated(self):
+        import os
+        from app.routers.local_video_runtime import _comfyui_base_url
+        with patch.dict(os.environ, {"AICOMICS_COMFYUI_PORT": "8189"}):
+            self.assertEqual(_comfyui_base_url(), "http://127.0.0.1:8189")
+        with patch.dict(os.environ, {"AICOMICS_COMFYUI_PORT": "70000"}):
+            self.assertEqual(_comfyui_base_url(), "http://127.0.0.1:8188")
+        with patch.dict(os.environ, {"AICOMICS_COMFYUI_PORT": "bad"}):
+            self.assertEqual(_comfyui_base_url(), "http://127.0.0.1:8188")
+
     def test_missing_runtime_does_not_claim_generation_ready(self):
         result = assess_wan_vace_nodes(None)
         self.assertEqual(result["status"], "unavailable")
