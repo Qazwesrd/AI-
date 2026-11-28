@@ -21,6 +21,16 @@ from app.routers.local_ai_runtime import (
 
 
 class LocalAIRuntimeTests(unittest.TestCase):
+    def test_desktop_managed_ollama_port_is_loopback_and_validated(self):
+        import os
+        from app.routers.local_ai_runtime import _local_runtime_url
+        with patch.dict(os.environ, {"AICOMICS_OLLAMA_PORT": "11435"}):
+            self.assertEqual(_local_runtime_url("AICOMICS_OLLAMA_PORT", 11434), "http://127.0.0.1:11435")
+        with patch.dict(os.environ, {"AICOMICS_OLLAMA_PORT": "99999"}):
+            self.assertEqual(_local_runtime_url("AICOMICS_OLLAMA_PORT", 11434), "http://127.0.0.1:11434")
+        with patch.dict(os.environ, {"AICOMICS_OLLAMA_PORT": "invalid"}):
+            self.assertEqual(_local_runtime_url("AICOMICS_OLLAMA_PORT", 11434), "http://127.0.0.1:11434")
+
     def test_ollama_inference_timeout_is_not_reported_as_disconnected(self):
         with patch("app.routers.local_ai_runtime.OPENER.open", side_effect=TimeoutError()):
             with self.assertRaises(HTTPException) as caught:
