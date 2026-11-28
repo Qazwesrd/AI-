@@ -230,7 +230,9 @@ async function startManagedAiEngines() {
   if (comfy) {
     if (await checkPort(comfyPort)) {
       comfyUiProcess = spawn(comfy.python, [comfy.main, "--listen", "127.0.0.1", "--port", String(comfyPort), "--cpu"], {
-        cwd: path.dirname(comfy.main),
+        cwd: comfy.main.includes(path.join("ComfyUI", "main.py")) && comfy.main.includes(path.join("ComfyUI", "ComfyUI"))
+          ? path.join(enginesDir, "ComfyUI")
+          : path.dirname(comfy.main),
         windowsHide: true,
         env: { ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" }
       });
