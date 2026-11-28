@@ -3,6 +3,7 @@
 No model pulls, cloud fallback, arbitrary endpoints, or automatic process startup.
 """
 import json
+import os
 import re
 from urllib.error import HTTPError, URLError
 import socket
@@ -14,7 +15,17 @@ from pydantic import BaseModel, Field, field_validator
 from typing import Literal
 
 router = APIRouter(prefix="/api/local-ai", tags=["本地 AI 引擎"])
-OLLAMA_BASE_URL = "http://127.0.0.1:11434"
+def _local_runtime_url(env_name: str, default_port: int) -> str:
+    try:
+        port = int(os.environ.get(env_name, str(default_port)))
+    except (TypeError, ValueError):
+        port = default_port
+    if not 1 <= port <= 65535:
+        port = default_port
+    return f"http://127.0.0.1:{port}"
+
+
+OLLAMA_BASE_URL = _local_runtime_url("AICOMICS_OLLAMA_PORT", 11434)
 MODEL_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
 TEST_PROMPT = "请用简体中文写一句话，说明你已成功在本机运行。"
 OPENER = build_opener(ProxyHandler({}))
@@ -102,7 +113,7 @@ def _ollama_request(path: str, payload: dict | None = None, timeout: float = 2.0
                 "本地 Ollama 请求仍在等待响应，可能是模型推理较慢。请检查 Ollama 窗口和电脑资源；"
                 "不要立即重复提交，以免产生重复计算。"
             ) from exc
-        raise HTTPException(503, "无法连接本机 Ollama 服务（127.0.0.1:11434）。请检查服务是否运行。") from exc
+        raise HTTPException(503, "无法连接本机 Ollama 服务（本机回环地址）。请检查服务是否运行。") from exc
     except OSError as exc:
         if isinstance(exc, (TimeoutError, socket.timeout)):
             raise HTTPException(
@@ -110,7 +121,7 @@ def _ollama_request(path: str, payload: dict | None = None, timeout: float = 2.0
                 "本地 Ollama 请求等待超时，可能是模型推理较慢。请检查 Ollama 窗口和电脑资源；"
                 "不要立即重复提交，以免产生重复计算。"
             ) from exc
-        raise HTTPException(503, "无法连接本机 Ollama 服务（127.0.0.1:11434）。请检查服务是否运行。") from exc
+        raise HTTPException(503, "无法连接本机 Ollama 服务（本机回环地址）。请检查服务是否运行。") from exc
     except (UnicodeDecodeError, json.JSONDecodeError):
         raise HTTPException(502, "本地 Ollama 返回了无法识别的数据")
 
