@@ -1,4 +1,5 @@
 name: Windows desktop installer
+# Rebuild after the offline installer script was fixed for Windows long paths.
 
 on:
   workflow_dispatch:
