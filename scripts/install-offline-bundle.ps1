@@ -72,7 +72,8 @@ $oldUserData = [Environment]::GetEnvironmentVariable("AICOMICS_DATA_DIR", "User"
 $oldProcessData = $env:AICOMICS_DATA_DIR
 Write-Host "[1/5] 资源包 SHA-256、ZIP 路径和空间预检通过，尚未启动安装器。"
 
-$staging = Join-Path $DataDirectory (".ai-resource-staging-" + [guid]::NewGuid().ToString("N"))
+# Stage at the drive root to keep deeply nested model paths short on Windows.
+$staging = Join-Path $driveRoot (".aic-" + [guid]::NewGuid().ToString("N").Substring(0,8))
 $engines = Join-Path $DataDirectory "engines"
 New-Item -ItemType Directory -Path $staging -Force | Out-Null
 try {
@@ -111,14 +112,23 @@ try {
         if ([System.IO.Path]::IsPathRooted($relative) -or $relative.Contains(':') -or $relative -match '(^|[\\/])\.\.([\\/]|$)') {
             throw "资源清单包含不安全路径：$relative"
         }
-        $file = [System.IO.Path]::GetFullPath((Join-Path $staging $relative))
-        $prefix = [System.IO.Path]::GetFullPath($staging).TrimEnd([char[]]@('\','/')) + [System.IO.Path]::DirectorySeparatorChar
+        $normalizedRelative = $relative.Replace('/', '\')
+        $file = Join-Path $staging $normalizedRelative
+        $prefix = $staging.TrimEnd([char[]]@('\','/')) + [System.IO.Path]::DirectorySeparatorChar
         if (!$file.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) { throw "资源路径越界：$relative" }
-        if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "资源文件缺失：$relative" }
-        $item = Get-Item -LiteralPath $file -Force
+
+        # Extended-length paths and streams bypass legacy MAX_PATH handling.
+        $extendedFile = '\\?\' + $file
+        $item = [System.IO.FileInfo]::new($extendedFile)
+        if (!$item.Exists) { throw "资源文件缺失：$relative" }
         if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw "资源文件不允许是重解析点：$relative" }
         if ($null -eq $entry.size -or $item.Length -ne [long]$entry.size) { throw "资源文件大小不匹配：$relative" }
-        $actual = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+        $stream = [System.IO.File]::Open($extendedFile, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
+        try {
+            $sha = [System.Security.Cryptography.SHA256]::Create()
+            try { $actual = ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-', '').ToLowerInvariant() }
+            finally { $sha.Dispose() }
+        } finally { $stream.Dispose() }
         if ($actual -ne ([string]$entry.sha256).ToLowerInvariant()) { throw "资源文件 SHA-256 不匹配：$relative" }
         if (!$zipFilePaths.Contains($relative.Replace('\','/'))) { throw "资源清单文件不在 ZIP 中：$relative" }
     }
