@@ -160,7 +160,7 @@ def _ollama_stream(payload: dict, timeout: float = 1800.0):
     except URLError as exc:
         if isinstance(exc.reason, (TimeoutError, socket.timeout)):
             raise HTTPException(504, "本地 Ollama 流式推理等待超时。请检查电脑资源；不要立即重复提交。") from exc
-        raise HTTPException(503, "无法连接本机 Ollama 服务（127.0.0.1:11434）。") from exc
+        raise HTTPException(503, "无法连接本机 Ollama 服务。") from exc
     except OSError as exc:
         if isinstance(exc, (TimeoutError, socket.timeout)):
             raise HTTPException(504, "本地 Ollama 流式推理等待超时。请检查电脑资源；不要立即重复提交。") from exc
