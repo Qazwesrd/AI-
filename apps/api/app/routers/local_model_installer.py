@@ -18,11 +18,11 @@ from pydantic import BaseModel
 
 router = APIRouter(prefix="/api/local-ai/model-installer", tags=["本地模型安装"])
 OLLAMA_URL = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
-MODEL_NAME = "qwen3:4b"
+MODEL_NAME = "qwen3.5:4b"
 MODEL_SIZE_BYTES = 2_500_000_000
 REQUIRED_FREE_BYTES = 6 * 1024 ** 3
-MODEL_PAGE = "https://ollama.com/library/qwen3:4b"
-LICENSE_URL = "https://ollama.com/library/qwen3:4b"
+MODEL_PAGE = "https://ollama.com/library/qwen3.5:4b"
+LICENSE_URL = "https://ollama.com/library/qwen3.5:4b"
 _OPENER = build_opener(ProxyHandler({}))
 _LOCK = threading.RLock()
 _CANCEL = threading.Event()
@@ -35,7 +35,7 @@ _RESPONSE = None
 
 
 class StartModelInstallInput(BaseModel):
-    model: Literal["qwen3:4b"] = MODEL_NAME
+    model: Literal["qwen3.5:4b"] = MODEL_NAME
     confirm_download: bool = False
 
 
