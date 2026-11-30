@@ -217,7 +217,7 @@ export default function LocalModelsPage() {
       setError("自动安装本地运行环境需要 Windows 桌面安装版。请安装桌面版后再使用此功能。");
       return;
     }
-    if (!window.confirm("即将从 Ollama 官方网站下载并安装本地运行环境。安装程序可能需要较大网络流量，安装至少需要约 4 GB 磁盘空间（建议预留 5 GiB）。之后还需单独下载约 2.5 GB 的 Qwen3 4B 模型，并为模型预留至少 6 GiB 空间。不会产生 API 费用，也不会连接云端模型。是否继续？")) return;
+    if (!window.confirm("即将从 Ollama 官方网站下载并安装本地运行环境。安装程序可能需要较大网络流量，安装至少需要约 4 GB 磁盘空间（建议预留 5 GiB）。之后还需单独下载约 2.5 GB 的 Qwen3.5 4B 模型，并为模型预留至少 6 GiB 空间。不会产生 API 费用，也不会连接云端模型。是否继续？")) return;
     setInstallingRuntime(true); setError(""); setMessage("");
     setRuntimeInstallProgress({ status: "starting", stage: "准备下载", percent: 0, message: "正在启动安装流程" });
     try {
@@ -251,16 +251,16 @@ export default function LocalModelsPage() {
 
   const startBaseModelInstall = async () => {
     if (!installerInfo?.enough_space || installerInfo.installed) return;
-    if (!window.confirm("即将从 Ollama 官方模型库下载 Qwen3 4B（约 2.5 GB）。需要至少 6 GiB 可用磁盘空间，并会消耗网络流量；模型本身不收 API 费用。请先阅读模型许可证。是否继续？")) return;
+    if (!window.confirm("即将从 Ollama 官方模型库下载 Qwen3.5 4B（约 2.5 GB）。需要至少 6 GiB 可用磁盘空间，并会消耗网络流量；模型本身不收 API 费用。请先阅读模型许可证。是否继续？")) return;
     setInstallingBaseModel(true); setError(""); setMessage("");
     try {
       const response = await fetch(`${API}/api/local-ai/model-installer/start`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "qwen3:4b", confirm_download: true }),
+        body: JSON.stringify({ model: "qwen3.5:4b", confirm_download: true }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail || "模型下载启动失败");
-      setMessage(result.status === "already_installed" ? "Qwen3 4B 已安装。" : "已开始下载 Qwen3 4B。下载期间可以查看实时进度。");
+      setMessage(result.status === "already_installed" ? "Qwen3.5 4B 已安装。" : "已开始下载 Qwen3.5 4B。下载期间可以查看实时进度。");
       await refreshInstaller();
     } catch (err) { setInstallingBaseModel(false); setError(err instanceof Error ? err.message : "模型下载启动失败"); }
   };
@@ -359,7 +359,7 @@ export default function LocalModelsPage() {
 
         <section className="rounded-2xl border border-cyan-300/25 bg-slate-950/70 p-5">
           <h2 className="text-xl font-semibold">一键安装本地创作模型</h2>
-          <p className="mt-2 text-sm leading-6 text-white/60">推荐文字模型：Qwen3 4B（Q4_K_M，约 2.5 GB）。用于小说理解、剧本、人物设定、剧情分析、分镜和图片提示词；它本身不生成图片、视频或配音。</p>
+          <p className="mt-2 text-sm leading-6 text-white/60">推荐文字模型：Qwen3.5 4B（Q4_K_M，约 2.5 GB）。用于小说理解、剧本、人物设定、剧情分析、分镜和图片提示词；它本身不生成图片、视频或配音。</p>
           {installerInfo ? (
             <div className="mt-4 space-y-3">
               <div className="grid gap-2 text-sm md:grid-cols-3">
@@ -385,7 +385,7 @@ export default function LocalModelsPage() {
               {installerInfo.job.status === "failed" && <p className="text-sm text-rose-200">{installerInfo.job.error || "下载失败，可重试。"}</p>}
               {installerInfo.job.status === "success" && <p className="text-sm text-emerald-200">模型下载并通过本机模型清单核验。可前往本地创作工作台测试。</p>}
               <button type="button" disabled={installerInfo.engine_status !== "ready" || !installerInfo.enough_space || installerInfo.installed === true || ["downloading", "verifying"].includes(installerInfo.job.status) || installingBaseModel} onClick={() => void startBaseModelInstall()} className="rounded-xl bg-cyan-500 px-5 py-3 font-semibold text-slate-950 disabled:opacity-40">
-                {installerInfo.installed ? "模型已安装" : installingBaseModel ? "正在准备…" : "确认并下载 Qwen3 4B"}
+                {installerInfo.installed ? "模型已安装" : installingBaseModel ? "正在准备…" : "确认并下载 Qwen3.5 4B"}
               </button>
               {installerInfo.engine_status !== "ready" && <p className="text-xs text-amber-100/80">尚未检测到 Ollama。当前步骤只负责安装模型，Ollama 运行引擎的自动安装将在后续安装向导阶段接入；请勿从不明网站下载运行环境。</p>}
               {!installerInfo.enough_space && <p className="text-xs text-amber-100/80">可用空间不足，暂不能下载。至少需要 6 GiB 可用空间。</p>}
@@ -423,7 +423,7 @@ export default function LocalModelsPage() {
         <section className="rounded-2xl border border-purple-300/25 bg-slate-950/70 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-xl font-semibold">Qwen3 4B 硬件适配检测</h2>
+              <h2 className="text-xl font-semibold">Qwen3.5 4B 硬件适配检测</h2>
               <p className="mt-1 text-sm text-white/55">只读取系统信息和磁盘空间，不进行压力测试。</p>
             </div>
             <button type="button" disabled={checkingHardware} onClick={() => void refreshHardwareReadiness()} className="rounded-lg border border-purple-300/30 px-3 py-2 text-sm disabled:opacity-40">{checkingHardware ? "正在检测…" : "重新检测电脑"}</button>
