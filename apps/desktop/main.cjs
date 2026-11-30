@@ -6,6 +6,11 @@ const http = require("http");
 const net = require("net");
 const { registerOllamaRuntimeInstaller } = require("./ollama-runtime-installer.cjs");
 
+// Keep Electron storage, bundled engines, and the API on the same user-selected data directory.
+if (process.env.AICOMICS_DATA_DIR) {
+  app.setPath("userData", path.resolve(process.env.AICOMICS_DATA_DIR));
+}
+
 const API_PORT = 8000;
 const WEB_PORT = 3000;
 
@@ -237,24 +242,25 @@ async function startManagedAiEngines() {
   // Ollama and the API must use the same loopback port and model directory.
   if (!ollamaReady && fs.existsSync(ollamaExe)) {
     if (!(await checkPort(ollamaPort))) {
-      throw new Error("本地 Ollama 端口 11435 已被其他程序占用，但未检测到可用的 Ollama 服务。请关闭占用程序后重试。");
-    }
-    console.log(`[Ollama] Starting bundled runtime on 127.0.0.1:${ollamaPort}; model store: ${ollamaModels}`);
-    ollamaProcess = spawn(ollamaExe, ["serve"], {
-      cwd: path.dirname(ollamaExe),
-      windowsHide: true,
-      env: {
-        ...process.env,
-        OLLAMA_HOST: `http://127.0.0.1:${ollamaPort}`,
-        OLLAMA_MODELS: ollamaModels,
-        OLLAMA_KEEP_ALIVE: "5m",
-        OLLAMA_NO_CLOUD: "1"
+      console.warn("[Ollama] 端口 11435 被其他程序占用且不是可识别的 Ollama 服务；本地聊天暂不可用，未结束其他程序。");
+    } else {
+      console.log(`[Ollama] Starting bundled runtime on 127.0.0.1:${ollamaPort}; model store: ${ollamaModels}`);
+      ollamaProcess = spawn(ollamaExe, ["serve"], {
+        cwd: path.dirname(ollamaExe),
+        windowsHide: true,
+        env: {
+          ...process.env,
+          OLLAMA_HOST: `http://127.0.0.1:${ollamaPort}`,
+          OLLAMA_MODELS: ollamaModels,
+          OLLAMA_KEEP_ALIVE: "5m",
+          OLLAMA_NO_CLOUD: "1"
+        }
+      });
+      logChild("Ollama", ollamaProcess);
+      ollamaReady = await waitForLocalService(ollamaPort, "/api/tags", ollamaProcess, 30000);
+      if (!ollamaReady) {
+        console.warn("[Ollama] 服务未能在 30 秒内就绪；本地聊天将显示未连接状态，不会自动下载模型。");
       }
-    });
-    logChild("Ollama", ollamaProcess);
-    ollamaReady = await waitForLocalService(ollamaPort, "/api/tags", ollamaProcess, 30000);
-    if (!ollamaReady) {
-      console.warn("[Ollama] 服务未能在 30 秒内就绪；本地聊天将显示未连接状态，不会自动下载模型。");
     }
   } else if (!ollamaReady) {
     console.warn("[Ollama] 未找到随包运行时；本地聊天暂不可用，不会自动下载或切换云端。");
@@ -267,20 +273,21 @@ async function startManagedAiEngines() {
   const comfy = comfyLayouts.find(item => fs.existsSync(item.python) && fs.existsSync(item.main));
   if (!comfyReady && comfy) {
     if (!(await checkPort(comfyPort))) {
-      throw new Error("ComfyUI 端口 8188 已被其他程序占用，但未检测到可用的 ComfyUI 服务。请关闭占用程序后重试。");
-    }
-    console.log(`[ComfyUI] Starting bundled CPU-safe runtime on 127.0.0.1:${comfyPort}`);
-    comfyUiProcess = spawn(comfy.python, [comfy.main, "--listen", "127.0.0.1", "--port", String(comfyPort), "--cpu"], {
-      cwd: comfy.main.includes(path.join("ComfyUI", "main.py")) && comfy.main.includes(path.join("ComfyUI", "ComfyUI"))
-        ? path.join(enginesDir, "ComfyUI")
-        : path.dirname(comfy.main),
-      windowsHide: true,
-      env: { ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" }
-    });
-    logChild("ComfyUI", comfyUiProcess);
-    comfyReady = await waitForLocalService(comfyPort, "/system_stats", comfyUiProcess, 45000);
-    if (!comfyReady) {
-      console.warn("[ComfyUI] 服务未能在 45 秒内就绪；图片工作台将显示引擎未连接状态。");
+      console.warn("[ComfyUI] 端口 8188 被其他程序占用且不是可识别的 ComfyUI 服务；图片工作台暂不可用，未结束其他程序。");
+    } else {
+      console.log(`[ComfyUI] Starting bundled CPU-safe runtime on 127.0.0.1:${comfyPort}`);
+      comfyUiProcess = spawn(comfy.python, [comfy.main, "--listen", "127.0.0.1", "--port", String(comfyPort), "--cpu"], {
+        cwd: comfy.main.includes(path.join("ComfyUI", "main.py")) && comfy.main.includes(path.join("ComfyUI", "ComfyUI"))
+          ? path.join(enginesDir, "ComfyUI")
+          : path.dirname(comfy.main),
+        windowsHide: true,
+        env: { ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" }
+      });
+      logChild("ComfyUI", comfyUiProcess);
+      comfyReady = await waitForLocalService(comfyPort, "/system_stats", comfyUiProcess, 45000);
+      if (!comfyReady) {
+        console.warn("[ComfyUI] 服务未能在 45 秒内就绪；图片工作台将显示引擎未连接状态。");
+      }
     }
   } else if (!comfyReady) {
     console.warn("[ComfyUI] 未找到随包运行时；图片生成暂不可用。");
