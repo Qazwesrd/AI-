@@ -7,6 +7,8 @@
     "no_cloud_fallback": true,
     "no_automatic_model_download": true,
     "preserve_existing_models": false,
+    "backup_previous_engine_directories": true,
+    "backup_cleanup": "manual-after-verification",
     "program_updates_reuse_resource_bundle": true,
     "replace_managed_engine_directories": true,
     "preserve_user_projects_and_media": true
