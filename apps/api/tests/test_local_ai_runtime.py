@@ -282,7 +282,7 @@ class LocalAIRuntimeTests(unittest.TestCase):
         body = __import__("json").loads(request.data.decode("utf-8"))
         self.assertTrue(body["stream"])
         self.assertFalse(body["think"])
-        self.assertEqual(request.full_url, "http://127.0.0.1:11434/api/generate")
+        self.assertEqual(request.full_url, "http://127.0.0.1:11435/api/generate")
 
     def test_ollama_stream_rejects_eof_without_done_marker(self):
         from app.routers.local_ai_runtime import _ollama_stream
