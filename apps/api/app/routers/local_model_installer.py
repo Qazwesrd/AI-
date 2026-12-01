@@ -17,12 +17,11 @@ from typing import Literal
 from pydantic import BaseModel
 
 router = APIRouter(prefix="/api/local-ai/model-installer", tags=["本地模型安装"])
-OLLAMA_URL = "http://127.0.0.1:11434"
-MODEL_NAME = "qwen3:4b"
-MODEL_SIZE_BYTES = 2_500_000_000
+MODEL_NAME = "qwen3.5:4b"
+MODEL_SIZE_BYTES = 3_324_173_934
 REQUIRED_FREE_BYTES = 6 * 1024 ** 3
-MODEL_PAGE = "https://ollama.com/library/qwen3:4b"
-LICENSE_URL = "https://ollama.com/library/qwen3:4b"
+MODEL_PAGE = "https://ollama.com/library/qwen3.5:4b"
+LICENSE_URL = "https://ollama.com/library/qwen3.5:4b"
 _OPENER = build_opener(ProxyHandler({}))
 _LOCK = threading.RLock()
 _CANCEL = threading.Event()
@@ -35,12 +34,22 @@ _RESPONSE = None
 
 
 class StartModelInstallInput(BaseModel):
-    model: Literal["qwen3:4b"] = MODEL_NAME
+    model: Literal["qwen3.5:4b"] = MODEL_NAME
     confirm_download: bool = False
 
 
+def _ollama_base_url():
+    try:
+        port = int(os.environ.get("AICOMICS_OLLAMA_PORT", "11435"))
+    except (TypeError, ValueError):
+        port = 11435
+    if not 1 <= port <= 65535:
+        port = 11435
+    return f"http://127.0.0.1:{port}"
+
+
 def _ollama_models():
-    request = Request(OLLAMA_URL + "/api/tags", headers={"Accept": "application/json"})
+    request = Request(_ollama_base_url() + "/api/tags", headers={"Accept": "application/json"})
     try:
         with _OPENER.open(request, timeout=4) as response:
             payload = json.loads(response.read(2 * 1024 * 1024).decode("utf-8"))
@@ -105,7 +114,7 @@ def model_install_info():
 def _pull_worker():
     global _RESPONSE
     request = Request(
-        OLLAMA_URL + "/api/pull",
+        _ollama_base_url() + "/api/pull",
         data=json.dumps({"model": MODEL_NAME, "stream": True}).encode("utf-8"),
         headers={"Content-Type": "application/json", "Accept": "application/x-ndjson"},
         method="POST",

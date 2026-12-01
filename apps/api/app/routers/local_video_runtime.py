@@ -24,7 +24,7 @@ def _comfyui_base_url() -> str:
 
 COMFYUI_BASE_URL = _comfyui_base_url()
 _OPENER = build_opener(ProxyHandler({}))
-MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 MAX_WORKFLOW_NODES = 300
 MODEL_FOLDERS = {
     "diffusion_models": "video_model",
@@ -63,6 +63,8 @@ def _local_json(path: str, opener=None, timeout: float = 4.0):
         return None
     except (UnicodeDecodeError, json.JSONDecodeError):
         return {"_error": "invalid JSON"}
+    except ValueError as exc:
+        return {"_error": str(exc)[:300]}
 
 
 def _input_schema(node_info):
@@ -123,6 +125,17 @@ def assess_wan_vace_nodes(object_info):
         }
     if not isinstance(object_info, dict):
         object_info = {}
+    if object_info.get("_error"):
+        return {
+            "status": "unavailable", "generation_ready": False,
+            "workflow_node_set_complete": False,
+            "missing_required_nodes": list(REQUIRED_VACE_WORKFLOW_NODES.values()),
+            "required_nodes": {name: False for name in REQUIRED_VACE_WORKFLOW_NODES.values()},
+            "nodes": [], "node_count": 0, "models": [], "model_inventory": [],
+            "vace_node_found": False, "wan_video_nodes_found": False,
+            "workflow_execution_verified": False,
+            "message": "无法读取本机 ComfyUI 节点信息：" + str(object_info.get("_error"))[:240],
+        }
     relevant = []
     for name, info in object_info.items():
         if not isinstance(name, str) or not name.startswith(WAN_NODE_PREFIXES) or not isinstance(info, dict):

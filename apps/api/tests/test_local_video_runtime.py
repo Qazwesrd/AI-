@@ -15,6 +15,23 @@ class LocalVideoRuntimeTests(unittest.TestCase):
         with patch.dict(os.environ, {"AICOMICS_COMFYUI_PORT": "bad"}):
             self.assertEqual(_comfyui_base_url(), "http://127.0.0.1:8188")
 
+    def test_oversized_comfyui_registry_returns_unavailable_instead_of_server_error(self):
+        from app.routers import local_video_runtime as runtime
+
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, limit): return b"x" * (limit + 1)
+
+        with patch.object(runtime, "MAX_RESPONSE_BYTES", 4), patch.object(
+            runtime._OPENER, "open", return_value=Response()
+        ):
+            payload = runtime._local_json("/object_info")
+        self.assertIn("_error", payload)
+        result = assess_wan_vace_nodes(payload)
+        self.assertEqual(result["status"], "unavailable")
+        self.assertFalse(result["generation_ready"])
+
     def test_missing_runtime_does_not_claim_generation_ready(self):
         result = assess_wan_vace_nodes(None)
         self.assertEqual(result["status"], "unavailable")

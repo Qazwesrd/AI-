@@ -21,6 +21,12 @@ from app.routers.local_ai_runtime import (
 
 
 class LocalAIRuntimeTests(unittest.TestCase):
+    def test_default_bundled_ollama_port_is_11435(self):
+        import os
+        from app.routers.local_ai_runtime import _local_runtime_url
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(_local_runtime_url("AICOMICS_OLLAMA_PORT", 11435), "http://127.0.0.1:11435")
+
     def test_desktop_managed_ollama_port_is_loopback_and_validated(self):
         import os
         from app.routers.local_ai_runtime import _local_runtime_url
@@ -107,6 +113,7 @@ class LocalAIRuntimeTests(unittest.TestCase):
         payload = request.call_args.args[1]
         self.assertEqual(payload["model"], "qwen2.5:3b")
         self.assertFalse(payload["stream"])
+        self.assertFalse(payload["think"])
         self.assertEqual(payload["options"]["num_predict"], 48)
 
     def test_rejects_invalid_model_name(self):
@@ -147,6 +154,7 @@ class LocalAIRuntimeTests(unittest.TestCase):
         self.assertFalse(result["saved_automatically"])
         body = request.call_args.args[1]
         self.assertEqual(body["model"], "qwen2.5:3b")
+        self.assertFalse(body["think"])
         self.assertIn("3D漫", body["system"])
         self.assertIn("保持服装连续性", body["prompt"])
 
@@ -213,6 +221,7 @@ class LocalAIRuntimeTests(unittest.TestCase):
         self.assertFalse(result["cloud_fallback"])
         self.assertFalse(result["saved_automatically"])
         self.assertEqual(request.call_count, 5)
+        self.assertTrue(all(call.args[1]["think"] is False for call in request.call_args_list))
         self.assertIn("阶段1成果", request.call_args_list[3].args[1]["prompt"])
         self.assertIn("阶段2成果", request.call_args_list[3].args[1]["prompt"])
 
@@ -268,11 +277,12 @@ class LocalAIRuntimeTests(unittest.TestCase):
             def readline(self, limit):
                 return self.lines.pop(0) if self.lines else b""
         with patch("app.routers.local_ai_runtime.OPENER.open", return_value=Response()) as opener:
-            self.assertEqual(list(_ollama_stream({"model":"qwen2.5:3b","prompt":"hi","stream":False})), ["你","好"])
+            self.assertEqual(list(_ollama_stream({"model":"qwen2.5:3b","prompt":"hi","stream":False,"think":True})), ["你","好"])
         request = opener.call_args.args[0]
         body = __import__("json").loads(request.data.decode("utf-8"))
         self.assertTrue(body["stream"])
-        self.assertEqual(request.full_url, "http://127.0.0.1:11434/api/generate")
+        self.assertFalse(body["think"])
+        self.assertEqual(request.full_url, "http://127.0.0.1:11435/api/generate")
 
     def test_ollama_stream_rejects_eof_without_done_marker(self):
         from app.routers.local_ai_runtime import _ollama_stream
