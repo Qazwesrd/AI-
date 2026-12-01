@@ -289,10 +289,9 @@ export default function VideoEditorPage() {
               ))}
             </div>
             <div className="mt-4 flex flex-wrap gap-3">
-              <button onClick={() => void copyHandoff()} className="rounded-lg bg-cyan-700 px-4 py-2.5">复制 AI 提示词</button>
-              <a href="https://chatgpt.com/" target="_blank" rel="noreferrer" className="rounded-lg border border-white/20 px-4 py-2.5">打开 ChatGPT</a>
-              <a href="https://www.deepseek.com/" target="_blank" rel="noreferrer" className="rounded-lg border border-white/20 px-4 py-2.5">打开 DeepSeek</a>
-              <a href="https://www.doubao.com/" target="_blank" rel="noreferrer" className="rounded-lg border border-white/20 px-4 py-2.5">打开豆包</a>
+              <button onClick={() => { window.open("https://chatgpt.com/", "_blank", "noopener,noreferrer"); void copyHandoff(); }} className="rounded-lg bg-cyan-700 px-4 py-2.5">复制提示词并打开 ChatGPT</button>
+              <button onClick={() => { window.open("https://www.deepseek.com/", "_blank", "noopener,noreferrer"); void copyHandoff(); }} className="rounded-lg border border-white/20 px-4 py-2.5">复制提示词并打开 DeepSeek</button>
+              <button onClick={() => { window.open("https://www.doubao.com/", "_blank", "noopener,noreferrer"); void copyHandoff(); }} className="rounded-lg border border-white/20 px-4 py-2.5">复制提示词并打开豆包</button>
             </div>
             <label className="mt-5 block text-sm font-medium">粘贴网页版 AI 返回的 JSON 剪辑方案</label>
             <textarea value={webResult} onChange={e => setWebResult(e.target.value)} rows={10}
