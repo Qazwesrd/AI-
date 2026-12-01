@@ -6,6 +6,11 @@ const http = require("http");
 const net = require("net");
 const { registerOllamaRuntimeInstaller } = require("./ollama-runtime-installer.cjs");
 
+// Keep Electron storage, bundled engines, and the API on the same user-selected data directory.
+if (process.env.AICOMICS_DATA_DIR) {
+  app.setPath("userData", path.resolve(process.env.AICOMICS_DATA_DIR));
+}
+
 const API_PORT = 8000;
 const WEB_PORT = 3000;
 
@@ -94,6 +99,38 @@ function requestWebHealth() {
       resolve(false);
     });
   });
+}
+
+function localServiceResponds(port, route) {
+  return new Promise((resolve) => {
+    const req = http.get(`http://127.0.0.1:${port}${route}`, { timeout: 1800 }, (res) => {
+      let body = "";
+      res.setEncoding("utf8");
+      res.on("data", (chunk) => { body += chunk; });
+      res.on("end", () => {
+        if (res.statusCode !== 200) return resolve(false);
+        try {
+          const payload = JSON.parse(body);
+          if (route === "/api/tags") return resolve(Array.isArray(payload.models));
+          return resolve(Boolean(payload && typeof payload === "object"));
+        } catch {
+          resolve(false);
+        }
+      });
+    });
+    req.on("error", () => resolve(false));
+    req.on("timeout", () => { req.destroy(); resolve(false); });
+  });
+}
+
+async function waitForLocalService(port, route, child, timeout = 45000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    if (child && (child.exitCode !== null || child.signalCode !== null)) return false;
+    if (await localServiceResponds(port, route)) return true;
+    await new Promise((resolve) => setTimeout(resolve, 900));
+  }
+  return false;
 }
 
 function waitForApi(timeout = 120000) {
@@ -199,28 +236,34 @@ async function startManagedAiEngines() {
   const ollamaModels = path.join(enginesDir, "Ollama", "models");
   const ollamaPort = 11435;
   const comfyPort = 8188;
+  let ollamaReady = await localServiceResponds(ollamaPort, "/api/tags");
+  let comfyReady = await localServiceResponds(comfyPort, "/system_stats");
 
-  // The bundled runtime uses a dedicated port and model directory. A user's
-  // separately installed Ollama on 11434 is left untouched.
-  if (fs.existsSync(ollamaExe)) {
-    if (await checkPort(ollamaPort)) {
-      console.log(`[Ollama] Starting bundled local model runtime on 127.0.0.1:${ollamaPort}; model store: ${ollamaModels}`);
+  // Ollama and the API must use the same loopback port and model directory.
+  if (!ollamaReady && fs.existsSync(ollamaExe)) {
+    if (!(await checkPort(ollamaPort))) {
+      console.warn("[Ollama] 端口 11435 被其他程序占用且不是可识别的 Ollama 服务；本地聊天暂不可用，未结束其他程序。");
+    } else {
+      console.log(`[Ollama] Starting bundled runtime on 127.0.0.1:${ollamaPort}; model store: ${ollamaModels}`);
       ollamaProcess = spawn(ollamaExe, ["serve"], {
         cwd: path.dirname(ollamaExe),
         windowsHide: true,
         env: {
           ...process.env,
-          OLLAMA_HOST: "127.0.0.1:" + ollamaPort,
+          OLLAMA_HOST: `http://127.0.0.1:${ollamaPort}`,
           OLLAMA_MODELS: ollamaModels,
-          OLLAMA_KEEP_ALIVE: "5m"
+          OLLAMA_KEEP_ALIVE: "5m",
+          OLLAMA_NO_CLOUD: "1"
         }
       });
       logChild("Ollama", ollamaProcess);
-    } else {
-      console.warn("[Ollama] Bundled port 11435 is already occupied; leaving the existing process untouched.");
+      ollamaReady = await waitForLocalService(ollamaPort, "/api/tags", ollamaProcess, 30000);
+      if (!ollamaReady) {
+        console.warn("[Ollama] 服务未能在 30 秒内就绪；本地聊天将显示未连接状态，不会自动下载模型。");
+      }
     }
-  } else {
-    console.warn("[Ollama] Bundled runtime not found; local AI remains unavailable until the offline engine is installed.");
+  } else if (!ollamaReady) {
+    console.warn("[Ollama] 未找到随包运行时；本地聊天暂不可用，不会自动下载或切换云端。");
   }
 
   const comfyLayouts = [
@@ -228,9 +271,11 @@ async function startManagedAiEngines() {
     { python: path.join(enginesDir, "ComfyUI", "venv", "Scripts", "python.exe"), main: path.join(enginesDir, "ComfyUI", "main.py") }
   ];
   const comfy = comfyLayouts.find(item => fs.existsSync(item.python) && fs.existsSync(item.main));
-  if (comfy) {
-    if (await checkPort(comfyPort)) {
-      console.log(`[ComfyUI] Starting bundled CPU-compatible runtime on 127.0.0.1:${comfyPort}`);
+  if (!comfyReady && comfy) {
+    if (!(await checkPort(comfyPort))) {
+      console.warn("[ComfyUI] 端口 8188 被其他程序占用且不是可识别的 ComfyUI 服务；图片工作台暂不可用，未结束其他程序。");
+    } else {
+      console.log(`[ComfyUI] Starting bundled CPU-safe runtime on 127.0.0.1:${comfyPort}`);
       comfyUiProcess = spawn(comfy.python, [comfy.main, "--listen", "127.0.0.1", "--port", String(comfyPort), "--cpu"], {
         cwd: comfy.main.includes(path.join("ComfyUI", "main.py")) && comfy.main.includes(path.join("ComfyUI", "ComfyUI"))
           ? path.join(enginesDir, "ComfyUI")
@@ -239,12 +284,19 @@ async function startManagedAiEngines() {
         env: { ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" }
       });
       logChild("ComfyUI", comfyUiProcess);
-    } else {
-      console.warn("[ComfyUI] Port 8188 is already occupied; leaving the existing process untouched.");
+      comfyReady = await waitForLocalService(comfyPort, "/system_stats", comfyUiProcess, 45000);
+      if (!comfyReady) {
+        console.warn("[ComfyUI] 服务未能在 45 秒内就绪；图片工作台将显示引擎未连接状态。");
+      }
     }
-  } else {
-    console.warn("[ComfyUI] Bundled runtime layout not found; local video generation remains unavailable.");
+  } else if (!comfyReady) {
+    console.warn("[ComfyUI] 未找到随包运行时；图片生成暂不可用。");
   }
+
+  process.env.AICOMICS_DATA_DIR = dataDir;
+  process.env.OLLAMA_HOST = `http://127.0.0.1:${ollamaPort}`;
+  process.env.OLLAMA_MODELS = ollamaModels;
+  return { dataDir, ollamaModels, ollamaReady, comfyReady };
 }
 
 
@@ -302,7 +354,7 @@ function startProductionServices({ startApi = true, startWeb = true } = {}) {
   const ffmpegPair = findFfmpegPair();
   const ffmpeg = ffmpegPair?.ffmpeg;
   const ffprobe = ffmpegPair?.ffprobe;
-  const dataDir = app.getPath("userData");
+  const dataDir = path.resolve(process.env.AICOMICS_DATA_DIR || app.getPath("userData"));
 
   for (const file of [apiExe, webServer, webNodeModules]) {
     if (!fs.existsSync(file)) {
@@ -324,8 +376,11 @@ function startProductionServices({ startApi = true, startWeb = true } = {}) {
       env: {
         ...process.env,
         APP_DATA_DIR: dataDir,
+        AICOMICS_DATA_DIR: dataDir,
         AICOMICS_OLLAMA_PORT: "11435",
         AICOMICS_COMFYUI_PORT: "8188",
+        OLLAMA_HOST: `http://127.0.0.1:${process.env.AICOMICS_OLLAMA_PORT || "11435"}`,
+        OLLAMA_MODELS: process.env.OLLAMA_MODELS || path.join(dataDir, "engines", "Ollama", "models"),
         PYTHONUNBUFFERED: "1",
         PYTHONIOENCODING: "utf-8",
         PYTHONUTF8: "1",

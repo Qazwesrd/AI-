@@ -201,7 +201,12 @@ try {
         if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Recurse -Force }
         throw
     } finally {
-        if ($deploymentSucceeded -and (Test-Path -LiteralPath $backup)) { Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue }
+        # Keep the previous engine directories after a successful upgrade.
+        # They may contain Ollama models, ComfyUI models, custom nodes, and user settings
+        # that are not present in the newly delivered resource bundle.
+        if ($deploymentSucceeded -and (Test-Path -LiteralPath $backup)) {
+            Write-Host ("旧版 AI 引擎与模型备份已保留：{0}" -f $backup) -ForegroundColor Yellow
+        }
     }
 } finally {
     if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
@@ -211,5 +216,6 @@ Write-Host ""
 Write-Host "离线安装与资源导入完成。"
 Write-Host "程序目录：$InstallDirectory"
 Write-Host "AI 数据目录：$DataDirectory"
+if ($deploymentSucceeded -and (Test-Path -LiteralPath $backup)) { Write-Host "旧版引擎备份不会自动删除；确认不再需要后，可手动清理上方备份目录。" }
 Write-Host "请重新登录 Windows 或重新启动桌面程序，使数据目录环境变量生效。"
 Write-Host "本脚本不会联网下载模型、调用付费 API 或自动购买；只全量替换软件托管引擎目录。"

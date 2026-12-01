@@ -1,22 +1,19 @@
 name: Build complete offline Windows installer
 
 "on":
-  workflow_run:
-    workflows: ["Windows desktop installer"]
-    types: [completed]
-    branches: [master]
+  # Assemble only after both artifacts have passed their own checks and the
+  # operator supplies the exact successful run IDs. This avoids accidentally
+  # combining a new desktop installer with an expired or stale resource bundle.
   workflow_dispatch:
     inputs:
       windows_setup_run_id:
         description: "Successful Windows installer workflow run ID"
         required: true
         type: string
-        default: "46161771543"
       ai_resource_run_id:
         description: "Successful AI offline resource workflow run ID"
         required: true
         type: string
-        default: "45748921430"
 
 permissions:
   actions: read
@@ -44,7 +41,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: AI-Comic-Studio-Windows-Setup
-          run-id: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.windows_setup_run_id || '46161771543' }}
+          run-id: ${{ inputs.windows_setup_run_id }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/setup-artifact
 
@@ -52,7 +49,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: AI-Comic-Studio-AI-Offline-Resources-2026.11
-          run-id: ${{ inputs.ai_resource_run_id || '45748921430' }}
+          run-id: ${{ inputs.ai_resource_run_id }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/resource-artifact
 
@@ -60,8 +57,8 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          SETUP_RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.windows_setup_run_id || '46161771543' }}
-          RESOURCE_RUN_ID: ${{ inputs.ai_resource_run_id || '45748921430' }}
+          SETUP_RUN_ID: ${{ inputs.windows_setup_run_id }}
+          RESOURCE_RUN_ID: ${{ inputs.ai_resource_run_id }}
         run: |
           $ErrorActionPreference = "Stop"
           foreach ($item in @(@{ id = $env:SETUP_RUN_ID; name = "Windows desktop installer" }, @{ id = $env:RESOURCE_RUN_ID; name = "Build full offline AI resource bundle" })) {
