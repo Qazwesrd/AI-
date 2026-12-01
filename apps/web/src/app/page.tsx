@@ -14,7 +14,7 @@ const features = [
     number: "02",
     icon: "✂️",
     title: "AI智能剪辑",
-    description: "上传原视频，根据文字要求自动剪辑；也可以直接根据文字生成视频。",
+    description: "导入视频素材，按文字要求生成剪辑方案；支持免费网页 AI 协作与本地 FFmpeg 导出。",
     action: "开始剪辑",
     href: "/video-editor"
   },
