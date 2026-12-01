@@ -25,7 +25,7 @@ def _local_runtime_url(env_name: str, default_port: int) -> str:
     return f"http://127.0.0.1:{port}"
 
 
-OLLAMA_BASE_URL = _local_runtime_url("AICOMICS_OLLAMA_PORT", 11434)
+OLLAMA_BASE_URL = _local_runtime_url("AICOMICS_OLLAMA_PORT", 11435)
 MODEL_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
 TEST_PROMPT = "请用简体中文写一句话，说明你已成功在本机运行。"
 OPENER = build_opener(ProxyHandler({}))
@@ -129,7 +129,7 @@ def _ollama_request(path: str, payload: dict | None = None, timeout: float = 2.0
 
 def _ollama_stream(payload: dict, timeout: float = 1800.0):
     """Yield Ollama response fragments from its NDJSON stream, loopback only."""
-    data = json.dumps({**payload, "stream": True}).encode("utf-8")
+    data = json.dumps({**payload, "think": False, "stream": True}).encode("utf-8")
     request = Request(
         OLLAMA_BASE_URL + "/api/generate", data=data,
         headers={"Content-Type": "application/json"}, method="POST",
@@ -160,7 +160,7 @@ def _ollama_stream(payload: dict, timeout: float = 1800.0):
     except URLError as exc:
         if isinstance(exc.reason, (TimeoutError, socket.timeout)):
             raise HTTPException(504, "本地 Ollama 流式推理等待超时。请检查电脑资源；不要立即重复提交。") from exc
-        raise HTTPException(503, "无法连接本机 Ollama 服务（127.0.0.1:11434）。") from exc
+        raise HTTPException(503, f"无法连接本机 Ollama 服务（{OLLAMA_BASE_URL}）。") from exc
     except OSError as exc:
         if isinstance(exc, (TimeoutError, socket.timeout)):
             raise HTTPException(504, "本地 Ollama 流式推理等待超时。请检查电脑资源；不要立即重复提交。") from exc
@@ -230,6 +230,7 @@ def test_local_model(payload: LocalModelTestInput):
             "model": model,
             "prompt": TEST_PROMPT,
             "stream": False,
+            "think": False,
             "options": {"num_predict": 48},
         },
         timeout=300.0,
@@ -277,6 +278,7 @@ def generate_local_creative_content(payload: LocalCreativeInput):
             "system": system,
             "prompt": prompt,
             "stream": False,
+            "think": False,
             "options": {"num_predict": 2048, "temperature": 0.4},
         },
         timeout=1800.0,
@@ -498,6 +500,7 @@ def generate_local_episode_package(payload: LocalEpisodePackageInput):
         try:
             result = _ollama_request("/api/generate", {
                 "model": model, "system": system, "prompt": prompt, "stream": False,
+                "think": False,
                 "options": {"num_predict": 1400, "temperature": 0.35},
             }, timeout=1800.0)
         except HTTPException as exc:
