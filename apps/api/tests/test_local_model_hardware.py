@@ -10,6 +10,11 @@ class LocalModelHardwareReadinessTests(unittest.TestCase):
             "gpu": {"status": "not_detected", "vram_bytes": None},
         }
 
+    def test_assessment_matches_bundled_qwen35_model(self):
+        result = assess_qwen3_4b(self.hardware, 20 * GIB, "Windows", "10.0.22631")
+        self.assertEqual(result["model"], "qwen3.5:4b")
+        self.assertEqual(result["estimated_model_download_bytes"], 3_324_173_934)
+
     def test_supported_windows_11_is_recommended_without_gpu_claim(self):
         result = assess_qwen3_4b(self.hardware, 20 * GIB, "Windows", "10.0.22631")
         self.assertEqual(result["status"], "recommended")
