@@ -1,4 +1,4 @@
-"""Read-only hardware readiness assessment for the bundled Qwen3 4B workflow."""
+"""Read-only hardware readiness assessment for the bundled Qwen3.5 4B workflow."""
 import os
 import platform
 import re
@@ -12,7 +12,7 @@ from app.routers.local_model_installer import MODEL_NAME, REQUIRED_FREE_BYTES, _
 
 router = APIRouter(prefix="/api/local-ai", tags=["本地 AI 硬件适配"])
 
-MODEL_BYTES_ESTIMATE = 2_500_000_000
+MODEL_BYTES_ESTIMATE = 3_324_173_934
 GIB = 1024 ** 3
 
 
@@ -60,7 +60,7 @@ def assess_qwen3_4b(hardware: dict, free_disk_bytes: int | None, system_name: st
     if ram is None:
         reasons.append("无法读取物理内存，不能可靠判断模型是否适合。")
     elif ram < 8 * GIB:
-        blockers.append("系统内存低于 8 GiB，不建议安装并运行 Qwen3 4B。")
+        blockers.append("系统内存低于 8 GiB，不建议安装并运行 Qwen3.5 4B。")
     elif ram < 16 * GIB:
         reasons.append("系统内存达到基础建议值，但多任务或较长上下文可能吃紧。")
     else:
