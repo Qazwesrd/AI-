@@ -212,7 +212,12 @@ async function startManagedAiEngines() {
           ...process.env,
           OLLAMA_HOST: "127.0.0.1:" + ollamaPort,
           OLLAMA_MODELS: ollamaModels,
-          OLLAMA_KEEP_ALIVE: "5m"
+          OLLAMA_KEEP_ALIVE: "5m",
+          OLLAMA_CONTEXT_LENGTH: "4096",
+          OLLAMA_NUM_PARALLEL: "1",
+          OLLAMA_MAX_LOADED_MODELS: "1",
+          OLLAMA_NO_CLOUD: "1",
+          OLLAMA_IGPU_ENABLE: "0"
         }
       });
       logChild("Ollama", ollamaProcess);
@@ -303,6 +308,8 @@ function startProductionServices({ startApi = true, startWeb = true } = {}) {
   const ffmpeg = ffmpegPair?.ffmpeg;
   const ffprobe = ffmpegPair?.ffprobe;
   const dataDir = app.getPath("userData");
+  const aiDataDir = path.resolve(process.env.AICOMICS_DATA_DIR || app.getPath("userData"));
+  const ollamaModelsDir = path.join(aiDataDir, "engines", "Ollama", "models");
 
   for (const file of [apiExe, webServer, webNodeModules]) {
     if (!fs.existsSync(file)) {
@@ -324,6 +331,8 @@ function startProductionServices({ startApi = true, startWeb = true } = {}) {
       env: {
         ...process.env,
         APP_DATA_DIR: dataDir,
+        AICOMICS_DATA_DIR: aiDataDir,
+        OLLAMA_MODELS: ollamaModelsDir,
         AICOMICS_OLLAMA_PORT: "11435",
         AICOMICS_COMFYUI_PORT: "8188",
         PYTHONUNBUFFERED: "1",
