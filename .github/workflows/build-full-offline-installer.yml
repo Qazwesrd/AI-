@@ -41,7 +41,7 @@ jobs:
           ref: master
 
       - name: Download Windows setup artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: AI-Comic-Studio-Windows-Setup
           run-id: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.windows_setup_run_id || '46161771543' }}
@@ -49,7 +49,7 @@ jobs:
           path: ${{ runner.temp }}/setup-artifact
 
       - name: Download AI offline resources
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: AI-Comic-Studio-AI-Offline-Resources-2026.11
           run-id: ${{ inputs.ai_resource_run_id || '45748921430' }}
