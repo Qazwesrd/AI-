@@ -12,8 +12,8 @@
     "start:desktop": "electron ."
   },
   "devDependencies": {
-    "concurrently": "^10.0.7",
-    "electron": "^45.3.2",
+    "concurrently": "^10.1.0",
+    "electron": "^45.6.1",
     "wait-on": "^9.5.1",
     "electron-builder": "^26.0.12"
   },
